@@ -122,7 +122,7 @@ export function createBot(token) {
     bot.action(`section:${section}`, async (ctx) => {
       clearFlow(ctx);
       await ctx.answerCbQuery();
-      await ctx.editMessageText(title + "\\nاز امکانات این بخش انتخاب کن:", sectionMenu(section));
+      await ctx.editMessageText(title + "\nاز امکانات این بخش انتخاب کن:", sectionMenu(section));
     });
   }
   bot.action(/^soon:/, async (ctx) => {
@@ -172,7 +172,7 @@ export function createBot(token) {
   });
   for (const [action, flow, prompt] of [["tool:summarize", "summarize", "متن یا بخشی از جزوه رو بفرست (۸۰ تا ۱۲ هزار نویسه). خلاصه به روش استخراجی و بدون تولید اطلاعات جدید ساخته می‌شه."], ["tool:keypoints", "keypoints", "متن درس رو بفرست تا جمله‌های کلیدی برای مرور امتحان استخراج بشن (حداکثر ۱۲ هزار نویسه)."], ["tool:notes", "notes", "متن درس رو بفرست تا خلاصه و نکات کلیدی به شکل جزوه مرتب آماده بشه (حداکثر ۱۲ هزار نویسه)."]]) { bot.action(action, async (ctx) => { setFlow(ctx, flow, "content"); await ctx.answerCbQuery(); await ctx.reply(prompt); }); }
   bot.action("task:add", async (ctx) => { setFlow(ctx, "taskadd", "content"); await ctx.answerCbQuery(); await ctx.reply("عنوان کار رو بفرست. (حداکثر ۱۲۰ نویسه)"); });
-  bot.action("task:list", async (ctx) => { await ctx.answerCbQuery(); const items = userTasks.get(ctx.from.id) ?? []; if (!items.length) return ctx.reply("فهرست کارهات خالیه.", sectionMenu("management")); return ctx.reply("کارهای ثبت‌شده:\\n" + items.map((item, index) => (index + 1) + ". " + item).join("\\n") + "\\n\\nتوجه: این فهرست موقت است و با راه‌اندازی مجدد بات پاک می‌شود.", sectionMenu("management")); });
+  bot.action("task:list", async (ctx) => { await ctx.answerCbQuery(); const items = userTasks.get(ctx.from.id) ?? []; if (!items.length) return ctx.reply("فهرست کارهات خالیه.", sectionMenu("management")); return ctx.reply("کارهای ثبت‌شده:\n" + items.map((item, index) => (index + 1) + ". " + item).join("\n") + "\n\nتوجه: این فهرست موقت است و با راه‌اندازی مجدد بات پاک می‌شود.", sectionMenu("management")); });
   bot.action("task:clear", async (ctx) => { userTasks.delete(ctx.from.id); await ctx.answerCbQuery("فهرست پاک شد."); await ctx.reply("فهرست کارها پاک شد.", sectionMenu("management")); });
   bot.action("tool:pdfmerge", async (ctx) => {
     setFlow(ctx, "pdfmerge", "documents", { documents: [] });
@@ -245,7 +245,7 @@ export function createBot(token) {
       if (flow.flow === "pdfinfo") {
         const info = await inspectPdfBuffer(bytes);
         clearFlow(ctx);
-        return ctx.reply(`مشخصات PDF:\\n• تعداد صفحات: ${info.pages}\\n• عنوان: ${info.title}\\n• نویسنده: ${info.author}\\n• موضوع: ${info.subject}\\n• ایجادکننده: ${info.creator}\\n• تولیدکننده: ${info.producer}`, mainMenu());
+        return ctx.reply(`مشخصات PDF:\n• تعداد صفحات: ${info.pages}\n• عنوان: ${info.title}\n• نویسنده: ${info.author}\n• موضوع: ${info.subject}\n• ایجادکننده: ${info.creator}\n• تولیدکننده: ${info.producer}`, mainMenu());
       }
       flow.step = "ranges";
       return ctx.reply("بازه صفحات رو مشخص کن؛ مثال: ۱-۳، ۵-۷. هر بازه در یک فایل جداگانه ساخته می‌شه.");
