@@ -39,7 +39,7 @@ test("calculates cumulative GPA using previous and current credits", () => {
 
 
 test("reports when the target grade is already achieved", () => {
-  const result = calculateRequiredScore({ current: 19, currentWeight: 60, target: 17 });
+  const result = calculateRequiredScore({ current: 19, currentWeight: 90, target: 17 });
   assert.equal(result.required, 0);
   assert.equal(result.alreadyAchieved, true);
   assert.equal(result.possible, true);
