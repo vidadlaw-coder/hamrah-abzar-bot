@@ -52,8 +52,8 @@ export function calculateRequiredScore({ current, currentWeight, target, totalWe
     throw new Error("نمره‌ها باید بین ۰ تا ۲۰ باشند.");
   }
   const remainingWeight = total - weight;
-  const required = (goal * total - earned * weight) / remainingWeight;
-  return { required, remainingWeight, possible: required <= 20 };
+  const rawRequired = (goal * total - earned * weight) / remainingWeight;
+  return { required: Math.max(0, rawRequired), remainingWeight, possible: rawRequired <= 20, alreadyAchieved: rawRequired <= 0 };
 }
 
 export function textStatistics(text = "") {
