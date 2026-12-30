@@ -1,5 +1,6 @@
 import { Telegraf, Markup, Input } from "telegraf";
 import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer } from "./lib/pdf.js";
+import { summarizeText, extractKeyPoints, makeStudyNotes } from "./lib/study.js";
 import { calculateCumulativeGpa, calculateGpa, calculateRequiredFutureGpa, calculateRequiredScore, formatNumber, normalizeDigits, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
@@ -35,9 +36,9 @@ function sectionMenu(section) {
       [Markup.button.callback("🔄 تبدیل PDF و Word — نیازمند موتور تبدیل", "soon:convert")]
     ],
     assistant: [
-      [Markup.button.callback("📖 خلاصه‌سازی جزوه و کتاب — به‌زودی", "soon:summarize")],
-      [Markup.button.callback("🔎 استخراج نکات مهم امتحانی — به‌زودی", "soon:exam-points")],
-      [Markup.button.callback("🗒 تبدیل متن به جزوه خلاصه — به‌زودی", "soon:notes")]
+      [Markup.button.callback("📖 خلاصه‌سازی متن و جزوه", "tool:summarize")],
+      [Markup.button.callback("🔎 استخراج نکات مهم امتحانی", "tool:keypoints")],
+      [Markup.button.callback("🗒 تبدیل متن به جزوه خلاصه", "tool:notes")]
     ],
     management: [
       [Markup.button.callback("🗓 تقویم آموزشی — به‌زودی", "soon:calendar")],
@@ -166,6 +167,7 @@ export function createBot(token) {
     await ctx.answerCbQuery();
     await ctx.reply("متنت رو بفرست تا تعداد کلمات، کاراکترها و خطوطش رو حساب کنم.");
   });
+  for (const [action, flow, prompt] of [["tool:summarize", "summarize", "متن یا بخشی از جزوه رو بفرست (۸۰ تا ۱۲ هزار نویسه). خلاصه به روش استخراجی و بدون تولید اطلاعات جدید ساخته می‌شه."], ["tool:keypoints", "keypoints", "متن درس رو بفرست تا جمله‌های کلیدی برای مرور امتحان استخراج بشن (حداکثر ۱۲ هزار نویسه)."], ["tool:notes", "notes", "متن درس رو بفرست تا خلاصه و نکات کلیدی به شکل جزوه مرتب آماده بشه (حداکثر ۱۲ هزار نویسه)."]]) { bot.action(action, async (ctx) => { setFlow(ctx, flow, "content"); await ctx.answerCbQuery(); await ctx.reply(prompt); }); }
   bot.action("tool:pdfmerge", async (ctx) => {
     setFlow(ctx, "pdfmerge", "documents", { documents: [] });
     await ctx.answerCbQuery();
@@ -383,6 +385,17 @@ export function createBot(token) {
       }
     }
 
+    if (["summarize", "keypoints", "notes"].includes(flow.flow)) {
+      try {
+        let output;
+        if (flow.flow === "summarize") output = "خلاصه متن: " + summarizeText(input).join(" | ");
+        if (flow.flow === "keypoints") output = "نکات کلیدی: " + extractKeyPoints(input).map((item, index) => (index + 1) + ". " + item).join(" | ");
+        if (flow.flow === "notes") output = makeStudyNotes(input).text;
+        clearFlow(ctx);
+        if (output.length > 3900) output = output.slice(0, 3850) + " [خروجی برای محدودیت تلگرام کوتاه شده است.]";
+        return ctx.reply(output, mainMenu());
+      } catch (error) { return ctx.reply(error.message); }
+    }
     if (flow.flow === "text") {
       const stats = textStatistics(input);
       clearFlow(ctx);
