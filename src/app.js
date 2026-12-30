@@ -1,4 +1,4 @@
-import { Telegraf, session, Markup } from "telegraf";
+import { Telegraf, Markup } from "telegraf";
 import { calculateGpa, calculateRequiredScore, formatNumber, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
@@ -66,7 +66,6 @@ export function createBot(token) {
   if (!token) throw new Error("BOT_TOKEN تنظیم نشده است.");
   const bot = new Telegraf(token);
   bot.use(rateLimit);
-  bot.use(session());
 
   bot.start(async (ctx) => {
     clearFlow(ctx);
