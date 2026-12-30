@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
-import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer } from "../src/lib/pdf.js";
+import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer, parsePdfPageRanges } from "../src/lib/pdf.js";
 
 async function samplePdf(pageCount = 3) {
   const doc = await PDFDocument.create();
@@ -36,4 +36,11 @@ test("reads PDF page count and metadata", async () => {
   const info = await inspectPdfBuffer(source);
   assert.equal(info.pages, 3);
   assert.equal(info.title, "آزمایش دانشجویار");
+});
+
+\ntest("parses Persian and Latin PDF page ranges", () => {
+  assert.deepEqual(parsePdfPageRanges("۱-۳، ۵–۷, ۹-۹"), [
+    { start: 1, end: 3 }, { start: 5, end: 7 }, { start: 9, end: 9 }
+  ]);
+  assert.throws(() => parsePdfPageRanges("۱ تا ۳"), /قالب بازه/);
 });
