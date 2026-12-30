@@ -7,7 +7,7 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "start": "node src/render.js",
-    "dev": "node src/index.js",
+    "dev": "node --env-file=.env src/index.js",
     "test": "node --test"
   },
   "dependencies": {
