@@ -36,3 +36,11 @@ test("calculates cumulative GPA using previous and current credits", () => {
   assert.equal(result.units, 52);
   assert.equal(result.gpa, (16 * 40 + (18 * 10 + 14 * 2)) / 52);
 });
+
+
+test("reports when the target grade is already achieved", () => {
+  const result = calculateRequiredScore({ current: 19, currentWeight: 60, target: 17 });
+  assert.equal(result.required, 0);
+  assert.equal(result.alreadyAchieved, true);
+  assert.equal(result.possible, true);
+});
