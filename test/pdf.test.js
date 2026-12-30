@@ -38,7 +38,8 @@ test("reads PDF page count and metadata", async () => {
   assert.equal(info.title, "آزمایش دانشجویار");
 });
 
-\ntest("parses Persian and Latin PDF page ranges", () => {
+
+test("parses Persian and Latin PDF page ranges", () => {
   assert.deepEqual(parsePdfPageRanges("۱-۳، ۵–۷, ۹-۹"), [
     { start: 1, end: 3 }, { start: 5, end: 7 }, { start: 9, end: 9 }
   ]);
