@@ -86,6 +86,6 @@ test("rejects a study plan that cannot give each task the minimum time", () => {
 
 test("counts Unicode characters and Persian words correctly", () => {
   assert.deepEqual(textStatistics("سلام دنیا 👋\\nحقوق عمومی"), {
-    characters: 22, charactersNoSpaces: 19, words: 4, lines: 2
+    characters: 22, charactersNoSpaces: 18, words: 4, lines: 2
   });
 });
