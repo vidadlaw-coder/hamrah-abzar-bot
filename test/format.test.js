@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateGpa, calculateRequiredScore, normalizeDigits, parseNumber, textStatistics } from "../src/lib/format.js";
+import { calculateCumulativeGpa, calculateGpa, calculateRequiredScore, normalizeDigits, parseNumber, textStatistics } from "../src/lib/format.js";
 
 test("normalizes Persian and Arabic digits", () => {
   assert.equal(normalizeDigits("۱۸٫۵"), "18.5");
@@ -24,4 +24,15 @@ test("counts text statistics", () => {
   assert.deepEqual(textStatistics("one two\nthree"), {
     characters: 13, charactersNoSpaces: 11, words: 3, lines: 2
   });
+});
+
+
+test("calculates cumulative GPA using previous and current credits", () => {
+  const result = calculateCumulativeGpa({
+    previousGpa: 16,
+    previousUnits: 40,
+    currentCourses: [{ grade: 18, units: 10 }, { grade: 14, units: 2 }]
+  });
+  assert.equal(result.units, 52);
+  assert.equal(result.gpa, (16 * 40 + (18 * 10 + 14 * 2)) / 52);
 });
