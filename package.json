@@ -1,0 +1,16 @@
+{
+  "name": "daneshjoyar-telegram-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DaneshjoYar - student utility Telegram bot",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/render.js",
+    "dev": "node src/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "telegraf": "^4.16.3"
+  }
+}
