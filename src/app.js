@@ -1,7 +1,7 @@
 import { Telegraf, Markup, Input } from "telegraf";
-import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer } from "./lib/pdf.js";
+import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer, parsePdfPageRanges } from "./lib/pdf.js";
 import { summarizeText, extractKeyPoints, makeStudyNotes } from "./lib/study.js";
-import { calculateCumulativeGpa, calculateGpa, calculateRequiredFutureGpa, calculateRequiredScore, formatNumber, normalizeDigits, parseNumber, textStatistics } from "./lib/format.js";
+import { allocateStudyPlan, calculateCumulativeGpa, calculateGpa, calculateRequiredFutureGpa, calculateRequiredScore, formatNumber, normalizeDigits, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
 const rateLimits = new Map();
@@ -361,31 +361,28 @@ export function createBot(token) {
         if (!tasks.length) return ctx.reply("حداقل یک درس یا کار وارد کن.");
         const total = flow.data.minutes;
         const breakMin = 5;
-        const weightedTasks = tasks.map((task) => ({ task, weight: task.startsWith("!") ? 1.5 : 1 }));
-        const totalWeight = weightedTasks.reduce((sum, item) => sum + item.weight, 0);
-        let allocated = 0;
-        const durations = weightedTasks.map((item, index) => {
-          const duration = index === weightedTasks.length - 1
-            ? total - allocated
-            : Math.floor(total * item.weight / totalWeight);
-          allocated += duration;
-          return duration;
-        });
-        const lines = weightedTasks.map(({ task }, index) =>
-          `${index + 1}. ${task.replace(/^!/, "")} — ${durations[index]} دقیقه`
-        );
-        clearFlow(ctx);
-        const restTotal = Math.max(0, tasks.length - 1) * breakMin;
-        return ctx.reply(`برنامه پیشنهادی مطالعه (مجموع مطالعه: ${total} دقیقه):\n\n${lines.join("\n")}\n\nبین هر دو بخش ${breakMin} دقیقه استراحت کن؛ زمان استراحت جدا از زمان مطالعه است (در مجموع ${restTotal} دقیقه). درس‌های علامت‌دار با ! زمان بیشتری گرفته‌اند.`, mainMenu());
+        try {
+          const plan = allocateStudyPlan(total, tasks.map((task) => ({
+            task: task.replace(/^!/, ""),
+            priority: task.startsWith("!")
+          })));
+          const lines = plan.map((item, index) => `${index + 1}. ${item.task} — ${item.minutes} دقیقه`);
+          clearFlow(ctx);
+          const restTotal = Math.max(0, plan.length - 1) * breakMin;
+          return ctx.reply(`برنامه پیشنهادی مطالعه (مجموع مطالعه: ${total} دقیقه):\n\n${lines.join("\n")}\n\nبرای هر درس حداقل ۱۵ دقیقه در نظر گرفته شده؛ درس‌های علامت‌دار با ! سهم بیشتری دارند. بین هر دو بخش ${breakMin} دقیقه استراحت کن (مجموع استراحت: ${restTotal} دقیقه). زمان کل با استراحت: ${total + restTotal} دقیقه.`, mainMenu());
+        } catch (error) {
+          return ctx.reply(error.message);
+        }
       }
     }
 
     if (flow.flow === "pdfsplit" && flow.step === "ranges") {
-      const ranges = normalizeDigits(input).split(/[،,;؛]+/).map((part) => {
-        const match = part.trim().match(/^(\\d+)\\s*[-–]\\s*(\\d+)$/);
-        return match ? { start: Number(match[1]), end: Number(match[2]) } : null;
-      });
-      if (!ranges.length || ranges.some((range) => !range)) return ctx.reply("قالب بازه درست نیست. نمونه: ۱-۳، ۵-۷");
+      let ranges;
+      try {
+        ranges = parsePdfPageRanges(input);
+      } catch (error) {
+        return ctx.reply(error.message);
+      }
       try {
         const parts = await splitPdfBuffer(flow.data.pdf, ranges);
         clearFlow(ctx);
