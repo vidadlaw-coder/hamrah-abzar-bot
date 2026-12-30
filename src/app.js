@@ -1,6 +1,6 @@
 import { Telegraf, Markup, Input } from "telegraf";
 import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer } from "./lib/pdf.js";
-import { calculateCumulativeGpa, calculateGpa, calculateRequiredScore, formatNumber, parseNumber, textStatistics } from "./lib/format.js";
+import { calculateCumulativeGpa, calculateGpa, calculateRequiredScore, formatNumber, normalizeDigits, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
 const rateLimits = new Map();
@@ -219,6 +219,7 @@ export function createBot(token) {
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("حجم فایل بیشتر از حد مجاز ۸ مگابایت است.");
       if (flow.flow === "pdfmerge") {
+        if (flow.data.documents.length >= 5) return ctx.reply("حداکثر ۵ فایل قابل ادغام است. گزینه پایان و ادغام رو بزن.");
         flow.data.documents.push(bytes);
         if (flow.data.documents.length < 2) {
           return ctx.reply("فایل اول دریافت شد. فایل دوم رو بفرست.", Markup.inlineKeyboard([
@@ -356,7 +357,7 @@ export function createBot(token) {
     }
 
     if (flow.flow === "pdfsplit" && flow.step === "ranges") {
-      const ranges = input.split(/[،,;؛]+/).map((part) => {
+      const ranges = normalizeDigits(input).split(/[،,;؛]+/).map((part) => {
         const match = part.trim().match(/^(\\d+)\\s*[-–]\\s*(\\d+)$/);
         return match ? { start: Number(match[1]), end: Number(match[2]) } : null;
       });
