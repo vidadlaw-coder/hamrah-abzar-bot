@@ -84,3 +84,26 @@ export function calculateCumulativeGpa({ previousGpa, previousUnits, currentCour
     units: totalUnits
   };
 }
+
+
+export function calculateRequiredFutureGpa({ currentGpa, completedUnits, targetGpa, futureUnits }) {
+  const values = [currentGpa, completedUnits, targetGpa, futureUnits].map(Number);
+  if (values.some((value) => !Number.isFinite(value))) throw new Error("مقادیر واردشده معتبر نیستند.");
+  const [current, completed, target, future] = values;
+  if (current < 0 || current > 20 || target < 0 || target > 20) {
+    throw new Error("معدل فعلی و معدل هدف باید بین ۰ تا ۲۰ باشند.");
+  }
+  if (!Number.isInteger(completed) || completed < 0 || completed > 300) {
+    throw new Error("واحدهای گذرانده باید عدد صحیح بین ۰ تا ۳۰۰ باشند.");
+  }
+  if (!Number.isInteger(future) || future <= 0 || future > 300) {
+    throw new Error("واحدهای باقی‌مانده باید عدد صحیح بین ۱ تا ۳۰۰ باشند.");
+  }
+  const required = (target * (completed + future) - current * completed) / future;
+  return {
+    required: Math.max(0, required),
+    possible: required <= 20,
+    alreadyAchieved: required <= 0,
+    projectedUnits: completed + future
+  };
+}
