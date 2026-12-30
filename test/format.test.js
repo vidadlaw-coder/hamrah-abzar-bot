@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateCumulativeGpa, calculateGpa, calculateRequiredScore, normalizeDigits, parseNumber, textStatistics } from "../src/lib/format.js";
+import { calculateCumulativeGpa, calculateGpa, calculateRequiredFutureGpa, calculateRequiredScore, normalizeDigits, parseNumber, textStatistics } from "../src/lib/format.js";
 
 test("normalizes Persian and Arabic digits", () => {
   assert.equal(normalizeDigits("۱۸٫۵"), "18.5");
@@ -43,4 +43,26 @@ test("reports when the target grade is already achieved", () => {
   assert.equal(result.required, 0);
   assert.equal(result.alreadyAchieved, true);
   assert.equal(result.possible, true);
+});
+
+
+test("calculates required future GPA for a cumulative target", () => {
+  const result = calculateRequiredFutureGpa({
+    currentGpa: 15,
+    completedUnits: 40,
+    targetGpa: 16,
+    futureUnits: 20
+  });
+  assert.equal(result.required, 18);
+  assert.equal(result.possible, true);
+});
+
+test("marks an impossible cumulative GPA target", () => {
+  const result = calculateRequiredFutureGpa({
+    currentGpa: 12,
+    completedUnits: 100,
+    targetGpa: 18,
+    futureUnits: 10
+  });
+  assert.equal(result.possible, false);
 });
