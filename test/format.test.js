@@ -67,7 +67,8 @@ test("marks an impossible cumulative GPA target", () => {
   assert.equal(result.possible, false);
 });
 
-\ntest("allocates study time exactly and preserves a minimum per task", () => {
+
+test("allocates study time exactly and preserves a minimum per task", () => {
   const plan = allocateStudyPlan(120, [
     { task: "حقوق مدنی", priority: true },
     { task: "اصول فقه", priority: false },
