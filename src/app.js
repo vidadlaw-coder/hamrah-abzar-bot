@@ -4,7 +4,6 @@ import { summarizeText, extractKeyPoints, makeStudyNotes } from "./lib/study.js"
 import { calculateCumulativeGpa, calculateGpa, calculateRequiredFutureGpa, calculateRequiredScore, formatNumber, normalizeDigits, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
-const userTasks = new Map();
 const rateLimits = new Map();
 const SESSION_TTL_MS = 20 * 60 * 1000;
 const RATE_WINDOW_MS = 10_000;
@@ -23,7 +22,6 @@ function mainMenu() {
     [Markup.button.callback("📚 ابزارهای درسی و آموزشی", "section:education")],
     [Markup.button.callback("🧰 ابزارهای کاربردی دانشجویی", "section:utilities")],
     [Markup.button.callback("🤖 دستیار هوشمند دانشجو", "section:assistant")],
-    [Markup.button.callback("📅 مدیریت زندگی دانشجویی", "section:management")]
   ]);
 }
 
@@ -49,14 +47,6 @@ function sectionMenu(section) {
       [Markup.button.callback("🔎 استخراج نکات مهم امتحانی", "tool:keypoints")],
       [Markup.button.callback("🗒 تبدیل متن به جزوه خلاصه", "tool:notes")]
     ],
-    management: [
-      [Markup.button.callback("🗓 تقویم آموزشی — نیازمند اطلاعات دانشگاه", "soon:calendar")],
-      [Markup.button.callback("⏰ یادآور امتحان و تکلیف — نیازمند ذخیره‌سازی پایدار", "soon:reminders")],
-      [Markup.button.callback("✅ افزودن کار روزانه", "task:add")],
-      [Markup.button.callback("📋 مشاهده فهرست کارها", "task:list")],
-      [Markup.button.callback("🧹 پاک‌کردن فهرست کارها", "task:clear")],
-      [Markup.button.callback("📈 پیگیری پیشرفت تحصیلی — به‌زودی", "soon:progress")]
-    ]
   };
   return Markup.inlineKeyboard([...(menus[section] ?? []), back]);
 }
@@ -124,7 +114,6 @@ export function createBot(token) {
     education: "📚 ابزارهای درسی و آموزشی",
     utilities: "🧰 ابزارهای کاربردی دانشجویی",
     assistant: "🤖 دستیار هوشمند دانشجو",
-    management: "📅 مدیریت زندگی دانشجویی"
   };
   for (const [section, title] of Object.entries(sectionTitles)) {
     bot.action(`section:${section}`, async (ctx) => {
@@ -179,9 +168,6 @@ export function createBot(token) {
     await ctx.reply("متنت رو بفرست تا تعداد کلمات، کاراکترها و خطوطش رو حساب کنم.");
   });
   for (const [action, flow, prompt] of [["tool:summarize", "summarize", "متن یا بخشی از جزوه رو بفرست (۸۰ تا ۱۲ هزار نویسه). خلاصه به روش استخراجی و بدون تولید اطلاعات جدید ساخته می‌شه."], ["tool:keypoints", "keypoints", "متن درس رو بفرست تا جمله‌های کلیدی برای مرور امتحان استخراج بشن (حداکثر ۱۲ هزار نویسه)."], ["tool:notes", "notes", "متن درس رو بفرست تا خلاصه و نکات کلیدی به شکل جزوه مرتب آماده بشه (حداکثر ۱۲ هزار نویسه)."]]) { bot.action(action, async (ctx) => { setFlow(ctx, flow, "content"); await ctx.answerCbQuery(); await ctx.reply(prompt); }); }
-  bot.action("task:add", async (ctx) => { setFlow(ctx, "taskadd", "content"); await ctx.answerCbQuery(); await ctx.reply("عنوان کار رو بفرست. (حداکثر ۱۲۰ نویسه)"); });
-  bot.action("task:list", async (ctx) => { await ctx.answerCbQuery(); const items = userTasks.get(ctx.from.id) ?? []; if (!items.length) return ctx.reply("فهرست کارهات خالیه.", sectionMenu("management")); return ctx.reply("کارهای ثبت‌شده:\n" + items.map((item, index) => (index + 1) + ". " + item).join("\n") + "\n\nتوجه: این فهرست موقت است و با راه‌اندازی مجدد بات پاک می‌شود.", sectionMenu("management")); });
-  bot.action("task:clear", async (ctx) => { userTasks.delete(ctx.from.id); await ctx.answerCbQuery("فهرست پاک شد."); await ctx.reply("فهرست کارها پاک شد.", sectionMenu("management")); });
   bot.action("tool:pdfmerge", async (ctx) => {
     setFlow(ctx, "pdfmerge", "documents", { documents: [] });
     await ctx.answerCbQuery();
@@ -418,13 +404,6 @@ export function createBot(token) {
         clearFlow(ctx);
         return ctx.reply(output, mainMenu());
       } catch (error) { return ctx.reply(error.message); }
-    }
-    if (flow.flow === "taskadd") {
-      if (!input || input.length > 120) return ctx.reply("عنوان کار باید بین ۱ تا ۱۲۰ نویسه باشد.");
-      const items = userTasks.get(ctx.from.id) ?? [];
-      if (items.length >= 30) return ctx.reply("حداکثر ۳۰ کار می‌توانی ثبت کنی؛ ابتدا چند مورد را پاک کن.");
-      items.push(input); userTasks.set(ctx.from.id, items); clearFlow(ctx);
-      return ctx.reply("کار به فهرست موقت اضافه شد. برای دیدنش «مشاهده فهرست کارها» رو بزن.", sectionMenu("management"));
     }
     if (flow.flow === "text") {
       const stats = textStatistics(input);
