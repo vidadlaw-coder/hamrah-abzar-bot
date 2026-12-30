@@ -1,5 +1,5 @@
 import { Telegraf, Markup } from "telegraf";
-import { calculateGpa, calculateRequiredScore, formatNumber, parseNumber, textStatistics } from "./lib/format.js";
+import { calculateCumulativeGpa, calculateGpa, calculateRequiredScore, formatNumber, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
 const rateLimits = new Map();
@@ -9,7 +9,7 @@ const RATE_MAX = 8;
 
 function mainMenu() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback("📊 محاسبه معدل ترمی", "tool:gpa")],
+    [Markup.button.callback("📊 محاسبه معدل ترمی", "tool:gpa")],\n    [Markup.button.callback("🎓 محاسبه معدل کل", "tool:cumulative")],
     [Markup.button.callback("🎯 محاسبه نمره موردنیاز", "tool:required")],
     [Markup.button.callback("🗓 برنامه‌ریز مطالعه", "tool:study")],
     [Markup.button.callback("📝 آمار متن", "tool:text")]
@@ -92,6 +92,12 @@ export function createBot(token) {
     await ctx.reply("نمره و تعداد واحد هر درس رو در یک خط بفرست؛ اول نمره، بعد واحد.\nمثال:\n۱۸٫۵، ۳\n۱۶، ۲\n\nبرای لغو /cancel رو بفرست.");
   });
 
+  bot.action("tool:cumulative", async (ctx) => {
+    setFlow(ctx, "cumulative", "previousGpa");
+    await ctx.answerCbQuery();
+    await ctx.reply("معدل کل فعلی‌ات چند است؟ اگر هنوز معدل نداری، عدد ۰ را بفرست.");
+  });
+
   bot.action("tool:required", async (ctx) => {
     setFlow(ctx, "required", "current");
     await ctx.answerCbQuery();
@@ -132,6 +138,34 @@ export function createBot(token) {
         await ctx.reply(error.message);
       }
       return;
+    }
+
+    if (flow.flow === "cumulative") {
+      if (flow.step === "previousGpa") {
+        const value = parseNumber(input);
+        if (value === null || value < 0 || value > 20) return ctx.reply("معدل باید بین ۰ تا ۲۰ باشه.");
+        flow.data.previousGpa = value;
+        flow.step = "previousUnits";
+        return ctx.reply("تا پایان ترم قبل چند واحد گذروندی؟ اگر ترم اولی، ۰ بفرست.");
+      }
+      if (flow.step === "previousUnits") {
+        const value = parseNumber(input);
+        if (value === null || !Number.isInteger(value) || value < 0 || value > 300) return ctx.reply("تعداد واحد باید یک عدد صحیح بین ۰ تا ۳۰۰ باشه.");
+        flow.data.previousUnits = value;
+        flow.step = "courses";
+        return ctx.reply("نمره و تعداد واحد درس‌های این ترم رو هرکدوم در یک خط بفرست؛ اول نمره، بعد واحد. مثال:\n۱۸٫۵، ۳\n۱۶، ۲");
+      }
+      if (flow.step === "courses") {
+        const rows = parsePairs(input);
+        if (rows.some((row) => row === null)) return ctx.reply("قالب ورودی درست نیست. هر خط رو به شکل «نمره، واحد» بفرست.");
+        try {
+          const result = calculateCumulativeGpa({ ...flow.data, currentCourses: rows });
+          clearFlow(ctx);
+          return ctx.reply(`معدل کل جدید: ${formatNumber(result.gpa)}\nمجموع واحدها: ${formatNumber(result.units, 1)}`, mainMenu());
+        } catch (error) {
+          return ctx.reply(error.message);
+        }
+      }
     }
 
     if (flow.flow === "required") {
