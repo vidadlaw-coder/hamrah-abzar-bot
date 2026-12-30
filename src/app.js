@@ -9,12 +9,40 @@ const RATE_MAX = 8;
 
 function mainMenu() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback("📊 محاسبه معدل ترمی", "tool:gpa")],
-    [Markup.button.callback("🎓 محاسبه معدل کل", "tool:cumulative")],
-    [Markup.button.callback("🎯 محاسبه نمره موردنیاز", "tool:required")],
-    [Markup.button.callback("🗓 برنامه‌ریز مطالعه", "tool:study")],
-    [Markup.button.callback("📝 آمار متن", "tool:text")]
+    [Markup.button.callback("📚 ابزارهای درسی و آموزشی", "section:education")],
+    [Markup.button.callback("🧰 ابزارهای کاربردی دانشجویی", "section:utilities")],
+    [Markup.button.callback("🤖 دستیار هوشمند دانشجو", "section:assistant")],
+    [Markup.button.callback("📅 مدیریت زندگی دانشجویی", "section:management")]
   ]);
+}
+
+function sectionMenu(section) {
+  const back = [Markup.button.callback("⬅️ بازگشت به منوی اصلی", "menu")];
+  const menus = {
+    education: [
+      [Markup.button.callback("📊 محاسبه معدل ترمی", "tool:gpa")],
+      [Markup.button.callback("🎓 محاسبه معدل کل", "tool:cumulative")],
+      [Markup.button.callback("🎯 محاسبه نمره موردنیاز", "tool:required")],
+      [Markup.button.callback("🗓 برنامه‌ریز مطالعه", "tool:study")]
+    ],
+    utilities: [
+      [Markup.button.callback("📝 آمار متن", "tool:text")],
+      [Markup.button.callback("📎 ابزارهای PDF — به‌زودی", "soon:pdf")],
+      [Markup.button.callback("🔄 تبدیل PDF و Word — به‌زودی", "soon:convert")]
+    ],
+    assistant: [
+      [Markup.button.callback("📖 خلاصه‌سازی جزوه و کتاب — به‌زودی", "soon:summarize")],
+      [Markup.button.callback("🔎 استخراج نکات مهم امتحانی — به‌زودی", "soon:exam-points")],
+      [Markup.button.callback("🗒 تبدیل متن به جزوه خلاصه — به‌زودی", "soon:notes")]
+    ],
+    management: [
+      [Markup.button.callback("🗓 تقویم آموزشی — به‌زودی", "soon:calendar")],
+      [Markup.button.callback("⏰ یادآور امتحان و تکلیف — به‌زودی", "soon:reminders")],
+      [Markup.button.callback("✅ مدیریت کارهای روزانه — به‌زودی", "soon:tasks")],
+      [Markup.button.callback("📈 پیگیری پیشرفت تحصیلی — به‌زودی", "soon:progress")]
+    ]
+  };
+  return Markup.inlineKeyboard([...(menus[section] ?? []), back]);
 }
 
 function setFlow(ctx, flow, step, data = {}) {
@@ -74,6 +102,23 @@ export function createBot(token) {
       "سلام! به دانشجویار خوش اومدی.\nتمام ابزارهای موردنیاز دانشجو، یک‌جا.\n\nاز منوی زیر یک ابزار انتخاب کن.",
       mainMenu()
     );
+  });
+
+  const sectionTitles = {
+    education: "📚 ابزارهای درسی و آموزشی",
+    utilities: "🧰 ابزارهای کاربردی دانشجویی",
+    assistant: "🤖 دستیار هوشمند دانشجو",
+    management: "📅 مدیریت زندگی دانشجویی"
+  };
+  for (const [section, title] of Object.entries(sectionTitles)) {
+    bot.action(`section:${section}`, async (ctx) => {
+      clearFlow(ctx);
+      await ctx.answerCbQuery();
+      await ctx.editMessageText(title + "\\nاز امکانات این بخش انتخاب کن:", sectionMenu(section));
+    });
+  }
+  bot.action(/^soon:/, async (ctx) => {
+    await ctx.answerCbQuery("این قابلیت هنوز آماده انتشار نیست.", { show_alert: true });
   });
 
   bot.command("menu", (ctx) => ctx.reply("ابزارهای دانشجویار:", mainMenu()));
