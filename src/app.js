@@ -9,7 +9,8 @@ const RATE_MAX = 8;
 
 function mainMenu() {
   return Markup.inlineKeyboard([
-    [Markup.button.callback("📊 محاسبه معدل ترمی", "tool:gpa")],\n    [Markup.button.callback("🎓 محاسبه معدل کل", "tool:cumulative")],
+    [Markup.button.callback("📊 محاسبه معدل ترمی", "tool:gpa")],
+    [Markup.button.callback("🎓 محاسبه معدل کل", "tool:cumulative")],
     [Markup.button.callback("🎯 محاسبه نمره موردنیاز", "tool:required")],
     [Markup.button.callback("🗓 برنامه‌ریز مطالعه", "tool:study")],
     [Markup.button.callback("📝 آمار متن", "tool:text")]
