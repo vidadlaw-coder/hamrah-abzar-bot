@@ -62,3 +62,25 @@ export function textStatistics(text = "") {
   const lines = text.length ? String(text).split(/\r\n|\r|\n/).length : 0;
   return { characters: String(text).length, charactersNoSpaces: String(text).replace(/\s/gu, "").length, words, lines };
 }
+
+
+export function calculateCumulativeGpa({ previousGpa, previousUnits, currentCourses }) {
+  const priorGpa = Number(previousGpa);
+  const priorUnits = Number(previousUnits);
+  if (!Number.isFinite(priorGpa) || priorGpa < 0 || priorGpa > 20) {
+    throw new Error("معدل قبلی باید بین ۰ تا ۲۰ باشد.");
+  }
+  if (!Number.isFinite(priorUnits) || priorUnits < 0 || priorUnits > 300) {
+    throw new Error("تعداد واحدهای قبلی باید بین ۰ تا ۳۰۰ باشد.");
+  }
+  if (priorUnits === 0) return calculateGpa(currentCourses);
+  if (!Array.isArray(currentCourses) || currentCourses.length === 0) {
+    throw new Error("درس‌های ترم جاری را وارد کن.");
+  }
+  const current = calculateGpa(currentCourses);
+  const totalUnits = priorUnits + current.units;
+  return {
+    gpa: (priorGpa * priorUnits + current.gpa * current.units) / totalUnits,
+    units: totalUnits
+  };
+}
