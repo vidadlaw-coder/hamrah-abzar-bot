@@ -1,4 +1,3 @@
-import "dotenv/config";
 import { createBot } from "./app.js";
 
 const bot = createBot(process.env.BOT_TOKEN);
