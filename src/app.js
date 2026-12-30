@@ -1,6 +1,6 @@
 import { Telegraf, Markup, Input } from "telegraf";
 import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer } from "./lib/pdf.js";
-import { calculateCumulativeGpa, calculateGpa, calculateRequiredScore, formatNumber, normalizeDigits, parseNumber, textStatistics } from "./lib/format.js";
+import { calculateCumulativeGpa, calculateGpa, calculateRequiredFutureGpa, calculateRequiredScore, formatNumber, normalizeDigits, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
 const rateLimits = new Map();
@@ -24,6 +24,7 @@ function sectionMenu(section) {
       [Markup.button.callback("📊 محاسبه معدل ترمی", "tool:gpa")],
       [Markup.button.callback("🎓 محاسبه معدل کل", "tool:cumulative")],
       [Markup.button.callback("🎯 محاسبه نمره موردنیاز", "tool:required")],
+      [Markup.button.callback("📈 معدل لازم برای رسیدن به معدل کل هدف", "tool:futuregpa")],
       [Markup.button.callback("🗓 برنامه‌ریز مطالعه", "tool:study")]
     ],
     utilities: [
@@ -152,6 +153,7 @@ export function createBot(token) {
     await ctx.answerCbQuery();
     await ctx.reply("نمره فعلی‌ات از ۲۰ چند است؟");
   });
+  bot.action("tool:futuregpa", async (ctx) => { setFlow(ctx, "futuregpa", "currentGpa"); await ctx.answerCbQuery(); await ctx.reply("معدل کل فعلی‌ات از ۲۰ چند است؟"); });
 
   bot.action("tool:study", async (ctx) => {
     setFlow(ctx, "study", "hours");
@@ -297,6 +299,13 @@ export function createBot(token) {
       }
     }
 
+    if (flow.flow === "futuregpa") {
+      const value = parseNumber(input);
+      if (flow.step === "currentGpa") { if (value === null || value < 0 || value > 20) return ctx.reply("معدل باید بین ۰ تا ۲۰ باشد."); flow.data.currentGpa = value; flow.step = "completedUnits"; return ctx.reply("چند واحد گذراندی؟"); }
+      if (flow.step === "completedUnits") { if (value === null || !Number.isInteger(value) || value < 0 || value > 300) return ctx.reply("واحدهای گذرانده باید عدد صحیح بین ۰ تا ۳۰۰ باشد."); flow.data.completedUnits = value; flow.step = "targetGpa"; return ctx.reply("معدل کل هدفت چند است؟"); }
+      if (flow.step === "targetGpa") { if (value === null || value < 0 || value > 20) return ctx.reply("معدل هدف باید بین ۰ تا ۲۰ باشد."); flow.data.targetGpa = value; flow.step = "futureUnits"; return ctx.reply("چند واحد باقی مانده؟"); }
+      if (flow.step === "futureUnits") { if (value === null || !Number.isInteger(value) || value <= 0 || value > 300) return ctx.reply("واحدهای باقی‌مانده باید عدد صحیح بین ۱ تا ۳۰۰ باشد."); const result = calculateRequiredFutureGpa({ ...flow.data, futureUnits: value }); clearFlow(ctx); if (!result.possible) return ctx.reply("این معدل هدف با سقف نمره ۲۰ ممکن نیست. معدل لازم: " + formatNumber(result.required), mainMenu()); if (result.alreadyAchieved) return ctx.reply("معدل هدف از قبل تأمین شده است؛ برای حفظ آن معدل صفر هم کافی است.", mainMenu()); return ctx.reply("برای رسیدن به معدل کل هدف باید در واحدهای باقی‌مانده حداقل معدل " + formatNumber(result.required) + " بگیری. فرمول: (معدل هدف × مجموع واحدها − معدل فعلی × واحدهای گذرانده) ÷ واحدهای باقی‌مانده.", mainMenu()); }
+    }
     if (flow.flow === "required") {
       const value = parseNumber(input);
       if (flow.step === "current") {
