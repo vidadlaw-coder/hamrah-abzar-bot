@@ -205,16 +205,23 @@ export function createBot(token) {
         const tasks = input.split(/\n+/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
         if (!tasks.length) return ctx.reply("حداقل یک درس یا کار وارد کن.");
         const total = flow.data.minutes;
-        const focus = Math.floor(total * 0.85 / tasks.length);
         const breakMin = 5;
-        let remaining = total;
-        const lines = tasks.map((task, index) => {
-          const duration = index === tasks.length - 1 ? remaining : Math.min(focus, remaining);
-          remaining -= duration;
-          return `${index + 1}. ${task.replace(/^!/, "")} — ${duration} دقیقه`;
+        const weightedTasks = tasks.map((task) => ({ task, weight: task.startsWith("!") ? 1.5 : 1 }));
+        const totalWeight = weightedTasks.reduce((sum, item) => sum + item.weight, 0);
+        let allocated = 0;
+        const durations = weightedTasks.map((item, index) => {
+          const duration = index === weightedTasks.length - 1
+            ? total - allocated
+            : Math.floor(total * item.weight / totalWeight);
+          allocated += duration;
+          return duration;
         });
+        const lines = weightedTasks.map(({ task }, index) =>
+          `${index + 1}. ${task.replace(/^!/, "")} — ${durations[index]} دقیقه`
+        );
         clearFlow(ctx);
-        return ctx.reply(`برنامه پیشنهادی مطالعه:\n\n${lines.join("\n")}\n\nبین هر دو بخش ${breakMin} دقیقه استراحت کن. زمان‌بندی رو متناسب با سختی درس‌ها تغییر بده.`, mainMenu());
+        const restTotal = Math.max(0, tasks.length - 1) * breakMin;
+        return ctx.reply(`برنامه پیشنهادی مطالعه (مجموع مطالعه: ${total} دقیقه):\n\n${lines.join("\n")}\n\nبین هر دو بخش ${breakMin} دقیقه استراحت کن؛ زمان استراحت جدا از زمان مطالعه است (در مجموع ${restTotal} دقیقه). درس‌های علامت‌دار با ! زمان بیشتری گرفته‌اند.`, mainMenu());
       }
     }
 
