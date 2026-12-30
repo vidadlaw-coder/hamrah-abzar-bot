@@ -1,4 +1,5 @@
-import { Telegraf, Markup } from "telegraf";
+import { Telegraf, Markup, Input } from "telegraf";
+import { mergePdfBuffers, splitPdfBuffer, inspectPdfBuffer } from "./lib/pdf.js";
 import { calculateCumulativeGpa, calculateGpa, calculateRequiredScore, formatNumber, parseNumber, textStatistics } from "./lib/format.js";
 
 const sessions = new Map();
@@ -27,8 +28,10 @@ function sectionMenu(section) {
     ],
     utilities: [
       [Markup.button.callback("📝 آمار متن", "tool:text")],
-      [Markup.button.callback("📎 ابزارهای PDF — به‌زودی", "soon:pdf")],
-      [Markup.button.callback("🔄 تبدیل PDF و Word — به‌زودی", "soon:convert")]
+      [Markup.button.callback("📎 ادغام فایل‌های PDF", "tool:pdfmerge")],
+      [Markup.button.callback("✂️ جداسازی صفحات PDF", "tool:pdfsplit")],
+      [Markup.button.callback("ℹ️ مشخصات فایل PDF", "tool:pdfinfo")],
+      [Markup.button.callback("🔄 تبدیل PDF و Word — نیازمند موتور تبدیل", "soon:convert")]
     ],
     assistant: [
       [Markup.button.callback("📖 خلاصه‌سازی جزوه و کتاب — به‌زودی", "soon:summarize")],
@@ -161,6 +164,85 @@ export function createBot(token) {
     await ctx.answerCbQuery();
     await ctx.reply("متنت رو بفرست تا تعداد کلمات، کاراکترها و خطوطش رو حساب کنم.");
   });
+  bot.action("tool:pdfmerge", async (ctx) => {
+    setFlow(ctx, "pdfmerge", "documents", { documents: [] });
+    await ctx.answerCbQuery();
+    await ctx.reply("اولین فایل PDF رو بفرست. می‌تونی ۲ تا ۵ فایل، هرکدوم حداکثر ۸ مگابایت، ارسال کنی.");
+  });
+  bot.action("tool:pdfsplit", async (ctx) => {
+    setFlow(ctx, "pdfsplit", "document");
+    await ctx.answerCbQuery();
+    await ctx.reply("فایل PDF رو بفرست (حداکثر ۸ مگابایت و ۲۵۰ صفحه).");
+  });
+  bot.action("tool:pdfinfo", async (ctx) => {
+    setFlow(ctx, "pdfinfo", "document");
+    await ctx.answerCbQuery();
+    await ctx.reply("فایل PDF رو بفرست تا تعداد صفحات و مشخصاتش رو استخراج کنم.");
+  });
+  bot.action("pdf:merge:more", async (ctx) => {
+    await ctx.answerCbQuery();
+    await ctx.reply("فایل PDF بعدی رو بفرست.");
+  });
+  bot.action("pdf:merge:done", async (ctx) => {
+    const flow = getFlow(ctx);
+    await ctx.answerCbQuery();
+    if (!flow || flow.flow !== "pdfmerge" || flow.data.documents.length < 2) {
+      return ctx.reply("برای ادغام حداقل دو فایل لازم است.");
+    }
+    try {
+      const merged = await mergePdfBuffers(flow.data.documents);
+      clearFlow(ctx);
+      await ctx.replyWithDocument(Input.fromBuffer(Buffer.from(merged), "daneshjoyar-merged.pdf"), {
+        caption: "فایل‌های PDF با موفقیت ادغام شدند."
+      });
+      await ctx.reply("ابزارهای دانشجویار:", mainMenu());
+    } catch (error) {
+      clearFlow(ctx);
+      await ctx.reply(error.message, mainMenu());
+    }
+  });
+
+  bot.on("document", async (ctx, next) => {
+    const flow = getFlow(ctx);
+    if (!flow || !["pdfmerge", "pdfsplit", "pdfinfo"].includes(flow.flow)) return next();
+    const doc = ctx.message.document;
+    if (!doc.file_name?.toLowerCase().endsWith(".pdf") && doc.mime_type !== "application/pdf") {
+      return ctx.reply("فقط فایل PDF قابل پردازش است. فایل رو با پسوند PDF بفرست.");
+    }
+    if (doc.file_size && doc.file_size > 8 * 1024 * 1024) {
+      return ctx.reply("حجم فایل بیشتر از حد مجاز ۸ مگابایت است.");
+    }
+    try {
+      const link = await ctx.telegram.getFileLink(doc.file_id);
+      const response = await fetch(link);
+      if (!response.ok) throw new Error("دریافت فایل از تلگرام ناموفق بود؛ دوباره ارسالش کن.");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("حجم فایل بیشتر از حد مجاز ۸ مگابایت است.");
+      if (flow.flow === "pdfmerge") {
+        flow.data.documents.push(bytes);
+        if (flow.data.documents.length < 2) {
+          return ctx.reply("فایل اول دریافت شد. فایل دوم رو بفرست.", Markup.inlineKeyboard([
+            [Markup.button.callback("ادامه با فایل دوم", "pdf:merge:more")]
+          ]));
+        }
+        return ctx.reply(`تا الان ${flow.data.documents.length} فایل دریافت شده. فایل دیگری می‌فرستی؟`, Markup.inlineKeyboard([
+          [Markup.button.callback("➕ افزودن فایل دیگر", "pdf:merge:more")],
+          [Markup.button.callback("✅ پایان و ادغام", "pdf:merge:done")]
+        ]));
+      }
+      flow.data.pdf = bytes;
+      if (flow.flow === "pdfinfo") {
+        const info = await inspectPdfBuffer(bytes);
+        clearFlow(ctx);
+        return ctx.reply(`مشخصات PDF:\\n• تعداد صفحات: ${info.pages}\\n• عنوان: ${info.title}\\n• نویسنده: ${info.author}\\n• موضوع: ${info.subject}\\n• ایجادکننده: ${info.creator}\\n• تولیدکننده: ${info.producer}`, mainMenu());
+      }
+      flow.step = "ranges";
+      return ctx.reply("بازه صفحات رو مشخص کن؛ مثال: ۱-۳، ۵-۷. هر بازه در یک فایل جداگانه ساخته می‌شه.");
+    } catch (error) {
+      return ctx.reply(error.message || "پردازش فایل ناموفق بود. فایل PDF دیگری امتحان کن.");
+    }
+  });
+
 
   bot.on("text", async (ctx) => {
     const flow = getFlow(ctx);
@@ -270,6 +352,24 @@ export function createBot(token) {
         clearFlow(ctx);
         const restTotal = Math.max(0, tasks.length - 1) * breakMin;
         return ctx.reply(`برنامه پیشنهادی مطالعه (مجموع مطالعه: ${total} دقیقه):\n\n${lines.join("\n")}\n\nبین هر دو بخش ${breakMin} دقیقه استراحت کن؛ زمان استراحت جدا از زمان مطالعه است (در مجموع ${restTotal} دقیقه). درس‌های علامت‌دار با ! زمان بیشتری گرفته‌اند.`, mainMenu());
+      }
+    }
+
+    if (flow.flow === "pdfsplit" && flow.step === "ranges") {
+      const ranges = input.split(/[،,;؛]+/).map((part) => {
+        const match = part.trim().match(/^(\\d+)\\s*[-–]\\s*(\\d+)$/);
+        return match ? { start: Number(match[1]), end: Number(match[2]) } : null;
+      });
+      if (!ranges.length || ranges.some((range) => !range)) return ctx.reply("قالب بازه درست نیست. نمونه: ۱-۳، ۵-۷");
+      try {
+        const parts = await splitPdfBuffer(flow.data.pdf, ranges);
+        clearFlow(ctx);
+        for (const part of parts) {
+          await ctx.replyWithDocument(Input.fromBuffer(Buffer.from(part.bytes), part.name));
+        }
+        return ctx.reply("جداسازی صفحات انجام شد.", mainMenu());
+      } catch (error) {
+        return ctx.reply(error.message);
       }
     }
 
