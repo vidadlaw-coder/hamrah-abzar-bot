@@ -50,5 +50,5 @@ test("rejects study plans that cannot give each task minimum time", () => {
   assert.throws(() => allocateStudyPlan(30, [{ task: "اول" }, { task: "دوم" }, { task: "سوم" }]), /حداقل ۱۵ دقیقه/);
 });
 test("counts Unicode characters and Persian words", () => {
-  assert.deepEqual(textStatistics("سلام دنیا 👋"), { characters: 10, charactersNoSpaces: 9, words: 2, lines: 1 });
+  assert.deepEqual(textStatistics("سلام دنیا 👋"), { characters: 11, charactersNoSpaces: 9, words: 2, lines: 1 });
 });
