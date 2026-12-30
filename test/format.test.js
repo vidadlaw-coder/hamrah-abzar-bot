@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { calculateGpa, calculateRequiredScore, normalizeDigits, parseNumber, textStatistics } from "../src/lib/format.js";
+
+test("normalizes Persian and Arabic digits", () => {
+  assert.equal(normalizeDigits("۱۸٫۵"), "18.5");
+  assert.equal(parseNumber("۱۷/۵"), null);
+  assert.equal(parseNumber("١٦٫٢٥"), 16.25);
+});
+
+test("calculates weighted semester GPA", () => {
+  const result = calculateGpa([{ grade: 18, units: 3 }, { grade: 16, units: 2 }]);
+  assert.equal(result.gpa, 17.2);
+  assert.equal(result.units, 5);
+});
+
+test("calculates required score in remaining assessment", () => {
+  const result = calculateRequiredScore({ current: 15, currentWeight: 40, target: 17 });
+  assert.equal(result.required, 18.333333333333332);
+  assert.equal(result.possible, true);
+});
+
+test("counts text statistics", () => {
+  assert.deepEqual(textStatistics("one two\nthree"), {
+    characters: 13, charactersNoSpaces: 11, words: 3, lines: 2
+  });
+});
