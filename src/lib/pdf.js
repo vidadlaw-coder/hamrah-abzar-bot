@@ -1,7 +1,19 @@
 import { PDFDocument } from "pdf-lib";
+import { normalizeDigits } from "./format.js";
 
 const MAX_PDF_BYTES = 8 * 1024 * 1024;
 const MAX_PDF_PAGES = 250;
+
+export function parsePdfPageRanges(input) {
+  const normalized = normalizeDigits(input);
+  const parts = normalized.split(/[،,;؛]+/).map((part) => part.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 10) throw new Error("بین ۱ تا ۱۰ بازه صفحه وارد کن؛ نمونه: ۱-۳، ۵-۷.");
+  return parts.map((part) => {
+    const match = part.match(/^(\d+)\s*[-–]\s*(\d+)$/);
+    if (!match) throw new Error("قالب بازه درست نیست. نمونه: ۱-۳، ۵-۷");
+    return { start: Number(match[1]), end: Number(match[2]) };
+  });
+}
 
 function assertPdfSize(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
