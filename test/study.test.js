@@ -16,3 +16,9 @@ test("extracts key points and creates structured notes", () => {
   assert.ok(points.length >= 2);
   assert.match(notes.text, /نکات کلیدی برای مرور/);
 });
+
+\ntest("does not duplicate near-identical sentences in a summary", () => {
+  const text = "حاکمیت قانون یکی از اصول مهم حقوق عمومی و تضمین‌کننده محدودیت قدرت است. حاکمیت قانون یکی از اصول مهم حقوق عمومی و تضمین‌کننده محدودیت قدرت عمومی است. پاسخگویی اداری امکان نظارت شهروندان بر تصمیمات دستگاه‌های اجرایی را فراهم می‌کند.";
+  const result = summarizeText(text, 3);
+  assert.equal(new Set(result).size, result.length);
+});
