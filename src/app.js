@@ -10,6 +10,14 @@ const SESSION_TTL_MS = 20 * 60 * 1000;
 const RATE_WINDOW_MS = 10_000;
 const RATE_MAX = 8;
 
+function renderAssistantResult(flowName, input) {
+  let output;
+  if (flowName === "summarize") output = "خلاصه متن: " + summarizeText(input).join(" | ");
+  if (flowName === "keypoints") output = "نکات کلیدی: " + extractKeyPoints(input).map((item, index) => (index + 1) + ". " + item).join(" | ");
+  if (flowName === "notes") output = makeStudyNotes(input).text;
+  if (output && output.length > 3900) output = output.slice(0, 3850) + " [خروجی برای محدودیت تلگرام کوتاه شده است.]";
+  return output;
+}
 function mainMenu() {
   return Markup.inlineKeyboard([
     [Markup.button.callback("📚 ابزارهای درسی و آموزشی", "section:education")],
@@ -214,8 +222,21 @@ export function createBot(token) {
 
   bot.on("document", async (ctx, next) => {
     const flow = getFlow(ctx);
-    if (!flow || !["pdfmerge", "pdfsplit", "pdfinfo"].includes(flow.flow)) return next();
+    if (!flow || !["pdfmerge", "pdfsplit", "pdfinfo", "summarize", "keypoints", "notes"].includes(flow.flow)) return next();
     const doc = ctx.message.document;
+    if (["summarize", "keypoints", "notes"].includes(flow.flow)) {
+      if (!doc.file_name?.toLowerCase().endsWith(".txt") && doc.mime_type !== "text/plain") return ctx.reply("برای خلاصه‌سازی فایل، فقط فایل متنی با پسوند TXT بفرست.");
+      if (doc.file_size && doc.file_size > 64 * 1024) return ctx.reply("فایل متنی باید حداکثر ۶۴ کیلوبایت باشد.");
+      try {
+        const link = await ctx.telegram.getFileLink(doc.file_id);
+        const response = await fetch(link);
+        if (!response.ok) throw new Error("دریافت فایل متنی ناموفق بود.");
+        const text = await response.text();
+        const output = renderAssistantResult(flow.flow, text);
+        clearFlow(ctx);
+        return ctx.reply(output, mainMenu());
+      } catch (error) { return ctx.reply(error.message || "پردازش فایل متنی ناموفق بود."); }
+    }
     if (!doc.file_name?.toLowerCase().endsWith(".pdf") && doc.mime_type !== "application/pdf") {
       return ctx.reply("فقط فایل PDF قابل پردازش است. فایل رو با پسوند PDF بفرست.");
     }
@@ -393,12 +414,8 @@ export function createBot(token) {
 
     if (["summarize", "keypoints", "notes"].includes(flow.flow)) {
       try {
-        let output;
-        if (flow.flow === "summarize") output = "خلاصه متن: " + summarizeText(input).join(" | ");
-        if (flow.flow === "keypoints") output = "نکات کلیدی: " + extractKeyPoints(input).map((item, index) => (index + 1) + ". " + item).join(" | ");
-        if (flow.flow === "notes") output = makeStudyNotes(input).text;
+        const output = renderAssistantResult(flow.flow, input);
         clearFlow(ctx);
-        if (output.length > 3900) output = output.slice(0, 3850) + " [خروجی برای محدودیت تلگرام کوتاه شده است.]";
         return ctx.reply(output, mainMenu());
       } catch (error) { return ctx.reply(error.message); }
     }
