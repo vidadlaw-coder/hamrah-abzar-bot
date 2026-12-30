@@ -54,9 +54,6 @@ const server = http.createServer(async (req, res) => {
 async function shutdown(signal) {
   console.log(`Received ${signal}; shutting down.`);
   server.close(async () => {
-    try { await bot.telegram.deleteWebhook({ drop_pending_updates: false }); } catch (error) {
-      console.error("Could not delete webhook", error);
-    }
     process.exit(0);
   });
   setTimeout(() => process.exit(1), 10_000).unref();
