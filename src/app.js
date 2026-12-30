@@ -189,6 +189,9 @@ export function createBot(token) {
         if (!result.possible) {
           return ctx.reply(`برای رسیدن به هدفت باید ${formatNumber(result.required)} از ۲۰ بگیری؛ این هدف با وزن‌های واردشده ممکن نیست.`, mainMenu());
         }
+        if (result.alreadyAchieved) {
+          return ctx.reply(`با نمره فعلی، هدفت یعنی ${formatNumber(flow.data.target)} از همین حالا تأمین شده؛ برای حفظ آن باید در بخش باقی‌مانده حداقل ۰ بگیری.`, mainMenu());
+        }
         return ctx.reply(`برای رسیدن به نمره نهایی ${formatNumber(flow.data.target)}، باید در بخش باقی‌مانده حداقل ${formatNumber(result.required)} از ۲۰ بگیری.`, mainMenu());
       }
     }
